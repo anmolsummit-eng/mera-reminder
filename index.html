@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<meta name="theme-color" content="#f5a623"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Mera Reminder"/>
+<title>Mera Reminder ⏰</title>
+<link rel="manifest" href="manifest.json"/>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root{
+    --bg:#0f0f0f;--card:#1a1a1a;--card2:#222;--border:#2a2a2a;
+    --text:#f0f0f0;--muted:#888;--hint:#555;
+    --amber:#f5a623;--amber-dim:#7a4f08;--amber-bg:#1f1408;
+    --teal:#1db87a;--teal-bg:#0a1f15;
+    --red:#e05252;--red-bg:#1f0a0a;
+    --blue:#4a9eff;--blue-bg:#081525;
+    --radius:14px;--radius-sm:10px;
+    --safe-top:env(safe-area-inset-top,0px);
+    --safe-bottom:env(safe-area-inset-bottom,0px);
+  }
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh;padding-bottom:calc(80px + var(--safe-bottom));overflow-x:hidden}
+
+  /* Header */
+  .header{position:sticky;top:0;z-index:100;background:rgba(15,15,15,0.95);backdrop-filter:blur(20px);padding:calc(12px + var(--safe-top)) 16px 12px;border-bottom:1px solid var(--border)}
+  .header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .header h1{font-size:20px;font-weight:700;letter-spacing:-0.3px}
+  .header h1 span{color:var(--amber)}
+  .header-sub{font-size:12px;color:var(--muted);margin-top:2px}
+
+  /* Search */
+  .search-wrap{position:relative}
+  .search-wrap svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);opacity:0.4;width:16px;height:16px}
+  .search{width:100%;background:var(--card2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px 10px 36px;color:var(--text);font-size:14px;outline:none;transition:border-color 0.2s}
+  .search:focus{border-color:var(--amber)}
+  .search::placeholder{color:var(--hint)}
+
+  /* Stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px 16px}
+  .stat{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 8px;text-align:center}
+  .stat-num{font-size:20px;font-weight:700;line-height:1}
+  .stat-lbl{font-size:10px;color:var(--muted);margin-top:3px}
+  .stat.amber .stat-num{color:var(--amber)}
+  .stat.teal .stat-num{color:var(--teal)}
+  .stat.red .stat-num{color:var(--red)}
+
+  /* Filters */
+  .filters{display:flex;gap:6px;padding:0 16px 12px;overflow-x:auto;scrollbar-width:none}
+  .filters::-webkit-scrollbar{display:none}
+  .chip{flex-shrink:0;padding:6px 14px;border-radius:20px;font-size:13px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all 0.15s}
+  .chip.active{background:var(--amber);border-color:var(--amber);color:#000;font-weight:600}
+
+  /* List */
+  .list{padding:0 16px;display:flex;flex-direction:column;gap:10px}
+  .empty{text-align:center;padding:60px 16px;color:var(--muted)}
+  .empty-icon{font-size:48px;margin-bottom:12px}
+  .empty p{font-size:14px;line-height:1.6}
+
+  /* Reminder Card */
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px;display:flex;gap:12px;align-items:flex-start;animation:slideIn 0.2s ease}
+  @keyframes slideIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  .card-icon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+  .card-icon.soon{background:var(--red-bg)}
+  .card-icon.today{background:var(--teal-bg)}
+  .card-icon.week{background:var(--blue-bg)}
+  .card-icon.future{background:var(--amber-bg)}
+  .card-icon.past{background:var(--card2)}
+  .card-body{flex:1;min-width:0}
+  .card-title{font-size:15px;font-weight:600;margin-bottom:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .badge{font-size:10px;padding:2px 8px;border-radius:20px;font-weight:600;flex-shrink:0}
+  .badge.soon{background:var(--red-bg);color:var(--red);border:1px solid #3a1515}
+  .badge.today{background:var(--teal-bg);color:var(--teal);border:1px solid #0a2a1a}
+  .badge.week{background:var(--blue-bg);color:var(--blue);border:1px solid #0a1a2a}
+  .badge.future{background:var(--amber-bg);color:var(--amber);border:1px solid #2a1a08}
+  .badge.past{background:var(--card2);color:var(--muted);border:1px solid var(--border)}
+  .card-time{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px}
+  .card-note{font-size:12px;color:var(--hint);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .card-repeat{font-size:11px;color:var(--hint);margin-top:4px}
+  .card-actions{display:flex;gap:6px;flex-shrink:0}
+  .btn-icon{width:34px;height:34px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s;font-size:15px}
+  .btn-icon:active{transform:scale(0.93)}
+  .btn-icon.del:hover,.btn-icon.del:active{background:var(--red-bg);border-color:var(--red);color:var(--red)}
+  .confirm-del{display:flex;gap:6px;align-items:center}
+  .btn-yes{padding:0 10px;height:34px;border-radius:10px;background:var(--red-bg);border:1px solid var(--red);color:var(--red);font-size:12px;font-weight:600;cursor:pointer}
+  .btn-no{padding:0 10px;height:34px;border-radius:10px;background:transparent;border:1px solid var(--border);color:var(--muted);font-size:12px;cursor:pointer}
+
+  /* FAB */
+  .fab{position:fixed;bottom:calc(24px + var(--safe-bottom));right:20px;width:58px;height:58px;border-radius:50%;background:var(--amber);border:none;color:#000;font-size:26px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 24px rgba(245,166,35,0.4);transition:transform 0.15s;z-index:99}
+  .fab:active{transform:scale(0.92)}
+
+  /* Notif banner */
+  .notif-banner{margin:12px 16px 0;background:var(--amber-bg);border:1px solid var(--amber-dim);border-radius:var(--radius-sm);padding:10px 14px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--amber)}
+  .notif-banner button{margin-left:auto;background:var(--amber);color:#000;border:none;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0}
+
+  /* Modal */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);z-index:200;display:flex;align-items:flex-end;justify-content:center;padding:0}
+  .modal{background:var(--card);border-radius:var(--radius) var(--radius) 0 0;width:100%;max-width:480px;padding:20px 20px calc(20px + var(--safe-bottom));max-height:92vh;overflow-y:auto;border-top:1px solid var(--border);animation:slideUp 0.25s ease}
+  @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  .modal-handle{width:36px;height:4px;background:var(--border);border-radius:4px;margin:0 auto 18px}
+  .modal h2{font-size:17px;font-weight:700;margin-bottom:18px}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:500}
+  .field input,.field select,.field textarea{width:100%;background:var(--card2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px;color:var(--text);font-size:15px;outline:none;transition:border-color 0.2s;font-family:inherit;-webkit-appearance:none}
+  .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--amber)}
+  .field select option{background:var(--card2)}
+  .field textarea{resize:vertical;min-height:70px;line-height:1.5}
+  .err{background:var(--red-bg);border:1px solid #3a1515;color:var(--red);font-size:13px;padding:10px 14px;border-radius:var(--radius-sm);margin-bottom:14px}
+  .btn-save{width:100%;padding:14px;border-radius:var(--radius-sm);border:none;background:var(--amber);color:#000;font-size:16px;font-weight:700;cursor:pointer;transition:transform 0.15s;margin-top:4px}
+  .btn-save:active{transform:scale(0.97)}
+  .btn-cancel{width:100%;padding:12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;margin-top:8px}
+
+  /* Install banner */
+  .install-banner{margin:8px 16px;background:var(--blue-bg);border:1px solid #0a2040;border-radius:var(--radius-sm);padding:12px 14px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--blue)}
+  .install-banner button{margin-left:auto;background:var(--blue);color:#000;border:none;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0}
+
+  /* Section headers */
+  .section-head{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:0.8px;text-transform:uppercase;padding:16px 16px 6px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div>
+      <h1>⏰ Mera <span>Reminder</span></h1>
+      <div class="header-sub" id="header-sub">Sab reminders load ho rahe hain...</div>
+    </div>
+  </div>
+  <div class="search-wrap">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <input class="search" type="search" id="search" placeholder="Reminder dhundo..." autocomplete="off"/>
+  </div>
+</div>
+
+<div id="notif-area"></div>
+<div id="install-area"></div>
+
+<div class="stats">
+  <div class="stat"><div class="stat-num" id="s-total">0</div><div class="stat-lbl">Total</div></div>
+  <div class="stat teal"><div class="stat-num" id="s-today">0</div><div class="stat-lbl">Aaj</div></div>
+  <div class="stat amber"><div class="stat-num" id="s-week">0</div><div class="stat-lbl">Hafte mein</div></div>
+  <div class="stat red"><div class="stat-num" id="s-past">0</div><div class="stat-lbl">Past</div></div>
+</div>
+
+<div class="filters" id="filters">
+  <button class="chip active" data-f="all">Sab</button>
+  <button class="chip" data-f="today">Aaj</button>
+  <button class="chip" data-f="week">Is Hafte</button>
+  <button class="chip" data-f="upcoming">Aane Wala</button>
+  <button class="chip" data-f="past">Past</button>
+</div>
+
+<div id="list-wrap"></div>
+
+<button class="fab" id="fab-add" aria-label="Naya reminder add karo">+</button>
+
+<div class="overlay" id="overlay" style="display:none" role="dialog" aria-modal="true" aria-label="Reminder form">
+  <div class="modal" id="modal">
+    <div class="modal-handle"></div>
+    <h2 id="modal-title">➕ Naya Reminder</h2>
+    <div class="field">
+      <label>Reminder ka Title *</label>
+      <input type="text" id="f-title" placeholder="Jaise: Doctor appointment, EMI pay karna..."/>
+    </div>
+    <div class="field">
+      <label>Date aur Time *</label>
+      <input type="datetime-local" id="f-dt"/>
+    </div>
+    <div class="field">
+      <label>Repeat (Dobara yaad dilao)</label>
+      <select id="f-repeat">
+        <option value="none">Ek baar (No repeat)</option>
+        <option value="daily">Roz (Daily)</option>
+        <option value="weekly">Har Hafte (Weekly)</option>
+        <option value="monthly">Har Mahine (Monthly)</option>
+        <option value="yearly">Har Saal (Yearly)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Note (Optional)</label>
+      <textarea id="f-note" placeholder="Koi extra detail likhna ho toh..."></textarea>
+    </div>
+    <div id="form-err" style="display:none" class="err"></div>
+    <button class="btn-save" id="btn-save">💾 Save Karo</button>
+    <button class="btn-cancel" id="btn-cancel">Cancel</button>
+  </div>
+</div>
+
+<script>
+const DB = 'mera-reminders-v2';
+let reminders = [], filter = 'all', editId = null, confirmId = null, deferredPrompt = null;
+
+function load() {
+  try { reminders = JSON.parse(localStorage.getItem(DB) || '[]'); } catch(e) { reminders = []; }
+}
+function save() {
+  localStorage.setItem(DB, JSON.stringify(reminders));
+}
+function pad(n) { return String(n).padStart(2,'0'); }
+function toInputDT(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function fmtDate(iso) {
+  const d = new Date(iso);
+  const days = ['Ravi','Som','Mangal','Budh','Guru','Shukra','Shani'];
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const now = new Date();
+  const isToday = d.toDateString() === now.toDateString();
+  const tomorrow = new Date(now); tomorrow.setDate(now.getDate()+1);
+  const isTomorrow = d.toDateString() === tomorrow.toDateString();
+  const timeStr = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (isToday) return `Aaj, ${timeStr}`;
+  if (isTomorrow) return `Kal, ${timeStr}`;
+  return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}, ${timeStr}`;
+}
+function getBadge(iso) {
+  const diff = new Date(iso) - new Date();
+  if (diff < 0) return { cls:'past', label:'Past', icon:'🕐' };
+  if (diff < 3600000) return { cls:'soon', label:'Jaldi!', icon:'🔥' };
+  if (diff < 86400000) return { cls:'today', label:'Aaj', icon:'✅' };
+  if (diff < 7*86400000) return { cls:'week', label:'Is Hafte', icon:'📅' };
+  return { cls:'future', label:'Aage', icon:'🔔' };
+}
+const REPEAT_LABELS = { none:'', daily:'🔁 Roz', weekly:'🔁 Har Hafte', monthly:'🔁 Har Mahine', yearly:'🔁 Har Saal' };
+
+function filterReminders() {
+  const now = new Date();
+  const q = document.getElementById('search').value.toLowerCase();
+  return reminders.filter(r => {
+    const d = new Date(r.datetime), diff = d - now;
+    let pass = true;
+    if (filter === 'today') pass = diff >= 0 && diff < 86400000;
+    else if (filter === 'week') pass = diff >= 0 && diff < 7*86400000;
+    else if (filter === 'upcoming') pass = diff >= 0;
+    else if (filter === 'past') pass = diff < 0;
+    if (q) pass = pass && (r.title.toLowerCase().includes(q) || (r.note||'').toLowerCase().includes(q));
+    return pass;
+  }).sort((a,b) => {
+    if (filter === 'past') return new Date(b.datetime) - new Date(a.datetime);
+    return new Date(a.datetime) - new Date(b.datetime);
+  });
+}
+
+function renderStats() {
+  const now = new Date();
+  document.getElementById('s-total').textContent = reminders.length;
+  document.getElementById('s-today').textContent = reminders.filter(r => { const diff = new Date(r.datetime)-now; return diff>=0 && diff<86400000; }).length;
+  document.getElementById('s-week').textContent = reminders.filter(r => { const diff = new Date(r.datetime)-now; return diff>=0 && diff<7*86400000; }).length;
+  document.getElementById('s-past').textContent = reminders.filter(r => new Date(r.datetime)<now).length;
+  const up = reminders.filter(r => new Date(r.datetime)>now).length;
+  const todayCt = reminders.filter(r => { const diff = new Date(r.datetime)-now; return diff>=0 && diff<86400000; }).length;
+  document.getElementById('header-sub').textContent = `${up} upcoming · ${todayCt} aaj ke`;
+}
+
+function renderList() {
+  const wrap = document.getElementById('list-wrap');
+  const list = filterReminders();
+  if (!list.length) {
+    wrap.innerHTML = `<div class="empty"><div class="empty-icon">🔔</div><p>${reminders.length===0?'Abhi koi reminder nahi hai.<br>Neeche + button dabao aur pehla reminder banao!':'Is filter mein koi reminder nahi mila.'}</p></div>`;
+    return;
+  }
+  const now = new Date();
+  // Group by Today / Tomorrow / Later
+  let html = '<div style="padding: 0 16px; display:flex; flex-direction:column; gap:10px; margin-top:4px;">';
+  list.forEach(r => {
+    const b = getBadge(r.datetime);
+    const isConfirm = confirmId === r.id;
+    html += `<div class="card" id="card-${r.id}">
+      <div class="card-icon ${b.cls}">${b.icon}</div>
+      <div class="card-body">
+        <div class="card-title">
+          ${escHtml(r.title)}
+          <span class="badge ${b.cls}">${b.label}</span>
+        </div>
+        <div class="card-time">🕐 ${fmtDate(r.datetime)}</div>
+        ${r.repeat && r.repeat !== 'none' ? `<div class="card-repeat">${REPEAT_LABELS[r.repeat]||''}</div>` : ''}
+        ${r.note ? `<div class="card-note">📝 ${escHtml(r.note)}</div>` : ''}
+      </div>
+      <div class="card-actions">
+        <button class="btn-icon" onclick="openEdit('${r.id}')" aria-label="Edit">✏️</button>
+        ${isConfirm
+          ? `<div class="confirm-del"><button class="btn-yes" onclick="doDelete('${r.id}')">Haan</button><button class="btn-no" onclick="cancelDel()">Nai</button></div>`
+          : `<button class="btn-icon del" onclick="askDelete('${r.id}')" aria-label="Delete">🗑️</button>`
+        }
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+  wrap.innerHTML = html;
+}
+
+function escHtml(s) {
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function render() { renderStats(); renderList(); }
+
+// Filters
+document.getElementById('filters').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  filter = chip.dataset.f;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  render();
+});
+
+document.getElementById('search').addEventListener('input', render);
+
+// Modal
+function openAdd() {
+  editId = null;
+  document.getElementById('modal-title').textContent = '➕ Naya Reminder';
+  document.getElementById('f-title').value = '';
+  const now = new Date(Date.now() + 3600000);
+  document.getElementById('f-dt').value = toInputDT(now.toISOString());
+  document.getElementById('f-repeat').value = 'none';
+  document.getElementById('f-note').value = '';
+  document.getElementById('form-err').style.display = 'none';
+  document.getElementById('overlay').style.display = 'flex';
+  setTimeout(() => document.getElementById('f-title').focus(), 300);
+}
+
+function openEdit(id) {
+  const r = reminders.find(x => x.id === id);
+  if (!r) return;
+  editId = id;
+  document.getElementById('modal-title').textContent = '✏️ Reminder Edit Karo';
+  document.getElementById('f-title').value = r.title;
+  document.getElementById('f-dt').value = toInputDT(r.datetime);
+  document.getElementById('f-repeat').value = r.repeat || 'none';
+  document.getElementById('f-note').value = r.note || '';
+  document.getElementById('form-err').style.display = 'none';
+  document.getElementById('overlay').style.display = 'flex';
+}
+
+function closeModal() {
+  document.getElementById('overlay').style.display = 'none';
+}
+
+function askDelete(id) { confirmId = id; renderList(); }
+function cancelDel() { confirmId = null; renderList(); }
+function doDelete(id) {
+  reminders = reminders.filter(r => r.id !== id);
+  save(); confirmId = null; render();
+}
+
+document.getElementById('fab-add').addEventListener('click', openAdd);
+document.getElementById('btn-cancel').addEventListener('click', closeModal);
+document.getElementById('overlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+
+document.getElementById('btn-save').addEventListener('click', () => {
+  const title = document.getElementById('f-title').value.trim();
+  const dt = document.getElementById('f-dt').value;
+  const repeat = document.getElementById('f-repeat').value;
+  const note = document.getElementById('f-note').value.trim();
+  const errEl = document.getElementById('form-err');
+  if (!title) { errEl.textContent = '⚠️ Title likhna zaroori hai!'; errEl.style.display='block'; return; }
+  if (!dt) { errEl.textContent = '⚠️ Date aur time choose karo!'; errEl.style.display='block'; return; }
+  errEl.style.display = 'none';
+  const obj = { id: editId || Date.now().toString(), title, datetime: new Date(dt).toISOString(), repeat, note };
+  if (editId) reminders = reminders.map(r => r.id === editId ? obj : r);
+  else reminders.push(obj);
+  save();
+  closeModal();
+  scheduleNotifications();
+  render();
+});
+
+// Notifications
+async function requestNotif() {
+  if (!('Notification' in window)) return false;
+  if (Notification.permission === 'granted') return true;
+  const perm = await Notification.requestPermission();
+  renderNotifBanner();
+  return perm === 'granted';
+}
+
+function renderNotifBanner() {
+  const area = document.getElementById('notif-area');
+  if (!('Notification' in window)) { area.innerHTML=''; return; }
+  if (Notification.permission === 'granted') { area.innerHTML=''; return; }
+  if (Notification.permission === 'denied') {
+    area.innerHTML=`<div class="notif-banner">🔕 Notifications blocked hain. Phone Settings mein jaake allow karo.</div>`;
+    return;
+  }
+  area.innerHTML=`<div class="notif-banner">🔔 Reminders ke liye notification allow karo<button onclick="requestNotif()">Allow karo</button></div>`;
+}
+
+const timers = [];
+function scheduleNotifications() {
+  timers.forEach(t => clearTimeout(t));
+  timers.length = 0;
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const now = Date.now();
+  reminders.forEach(r => {
+    const ms = new Date(r.datetime) - now;
+    if (ms > 0 && ms < 24 * 3600000 * 7) {
+      const t = setTimeout(() => {
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.ready.then(reg => {
+            reg.showNotification(r.title, {
+              body: `⏰ ${fmtDate(r.datetime)}${r.note ? '\n' + r.note : ''}`,
+              icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="32" fill="%230f0f0f"/><text y="130" x="30" font-size="120">⏰</text></svg>',
+              badge: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="16" fill="%230f0f0f"/><text y="68" x="12" font-size="64">⏰</text></svg>',
+              vibrate: [200, 100, 200],
+              tag: r.id,
+              requireInteraction: true
+            });
+          }).catch(() => new Notification(r.title, { body: fmtDate(r.datetime) }));
+        } else {
+          new Notification(r.title, { body: `⏰ ${fmtDate(r.datetime)}` });
+        }
+      }, ms);
+      timers.push(t);
+    }
+  });
+}
+
+// Install PWA
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const area = document.getElementById('install-area');
+  area.innerHTML = `<div class="install-banner">📲 Is app ko phone mein install karo!<button id="btn-install">Install Karo</button></div>`;
+  document.getElementById('btn-install').addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    if (outcome === 'accepted') document.getElementById('install-area').innerHTML = '<div class="install-banner">✅ App install ho gayi! Home screen pe dekho.</div>';
+    else document.getElementById('install-area').innerHTML = '';
+  });
+});
+
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-area').innerHTML = '';
+});
+
+// Service Worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+// Init
+load();
+render();
+renderNotifBanner();
+scheduleNotifications();
+</script>
+</body>
+</html>
